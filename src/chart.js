@@ -112,7 +112,9 @@ export function queueChart(canvas, tooltip, run, reference = null) {
     hover = Math.round(Math.max(0, Math.min(1, (position - left) / (right - left))) * end);
     const count = frameAt(run.frames, hover).queue;
     const before = reference ? frameAt(reference.frames, hover).queue : null;
-    tooltip.textContent = reference ? `${displayClock(hover)} · Referência ${before} · Atual ${count}` : `${displayClock(hover)} · ${count} na fila`;
+    tooltip.textContent = reference
+      ? `${displayClock(hover)} · Baseline ${before} · Current ${count}`
+      : `${displayClock(hover)} · ${count} in queue`;
     tooltip.hidden = false;
     tooltip.style.left = `${Math.min(canvas.clientWidth - tooltip.offsetWidth, Math.max(0, x(hover) + 10))}px`;
     paint();

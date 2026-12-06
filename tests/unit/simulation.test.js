@@ -5,7 +5,7 @@ import { cleanScenario, isScenario, LIMITS, preset, PRESETS } from '../../src/sc
 import { arrivalsFor, comparableInputs, frameAt, simulate } from '../../src/simulation.js';
 import { loadState, saveState } from '../../src/storage.js';
 
-test('a semente reproduz todo o turno e mudar capacidade preserva os pedidos', () => {
+test('seed reproduces the entire shift and changing capacity preserves the order stream', () => {
   const config = preset();
   const baseline = simulate(config);
   assert.deepEqual(simulate(structuredClone(config)), baseline);
@@ -14,7 +14,7 @@ test('a semente reproduz todo o turno e mudar capacidade preserva os pedidos', (
   const result = simulate(variant);
   assert.equal(baseline.stats.count, 37);
   assert.equal(baseline.stats.maxQueue, 9);
-  assert.equal(baseline.stats.bottleneck.name, 'Preparo');
+  assert.equal(baseline.stats.bottleneck.name, 'Prep');
   assert.equal(result.stats.maxQueue, 6);
   assert.equal(result.stats.targetRate, 1);
   assert.ok(result.stats.meanTime < baseline.stats.meanTime);
@@ -23,13 +23,13 @@ test('a semente reproduz todo o turno e mudar capacidade preserva os pedidos', (
   assert.deepEqual(serviceDurations(result), serviceDurations(baseline));
 });
 
-test('ordens são conservadas e a ocupação respeita a capacidade, inclusive no limite', () => {
+test('orders are conserved and utilization respects capacity, including at maximum limits', () => {
   const maximum = {
     ...preset(),
     duration: LIMITS.duration[1],
     demand: LIMITS.demand[1],
     stages: Array.from({ length: LIMITS.stages[1] }, (_, i) => ({
-      id: `etapa-${i}`, name: `Etapa ${i}`, workers: 1, service: LIMITS.service[1], icon: 'package',
+      id: `stage-${i}`, name: `Stage ${i}`, workers: 1, service: LIMITS.service[1], icon: 'package',
     })),
   };
   for (const config of [...PRESETS, maximum]) {
@@ -63,7 +63,7 @@ test('ordens são conservadas e a ocupação respeita a capacidade, inclusive no
   assert.ok(simulate(maximum).stats.overtime > 0);
 });
 
-test('prioridade adianta pedidos menores na fila sem interromper pedidos em atendimento', () => {
+test('shortest-first policy prioritizes smaller queued orders without preempting active service', () => {
   const config = { ...preset('canteen') };
   config.stages.length = 1;
   Object.assign(config.stages[0], { workers: 1, service: 180 });
@@ -78,7 +78,7 @@ test('prioridade adianta pedidos menores na fila sem interromper pedidos em aten
       later.size < order.size && visit(later).start < visit(order).start)));
 });
 
-test('P90, pico e percentual usam o turno completo e o arredondamento documentado', () => {
+test('P90, peak queue, and target rate use the full shift and documented rounding', () => {
   const config = preset();
   const { orders, stats, frames } = simulate(config);
   const times = orders.map((order) => order.completed - order.time).sort((a, b) => a - b);
@@ -88,7 +88,7 @@ test('P90, pico e percentual usam o turno completo e o arredondamento documentad
   assert.equal(stats.meanTime, times.reduce((total, time) => total + time, 0) / times.length);
 });
 
-test('cenário sem pedidos tem turno íntegro e métricas indefinidas quando cabível', () => {
+test('empty-order scenario produces a valid shift with null summary metrics where applicable', () => {
   const config = { ...preset(), duration: 15, demand: 10, seed: 36 };
   const result = simulate(config);
   assert.deepEqual(arrivalsFor(config), []);
@@ -102,7 +102,7 @@ test('cenário sem pedidos tem turno íntegro e métricas indefinidas quando cab
   assert.equal(ordersCsv(config, result).trimEnd().split('\r\n').length, 1);
 });
 
-test('comparação exige os mesmos pedidos, duração e meta', () => {
+test('paired comparison requires matching arrivals, duration, and target', () => {
   const config = preset();
   const current = simulate(config);
   for (const change of [{ seed: 43 }, { demand: 74 }, { target: 9 }]) {
@@ -113,7 +113,7 @@ test('comparação exige os mesmos pedidos, duração e meta', () => {
   assert.equal(comparableInputs(config, longer, current, { ...current, close: longer.duration * 60 }), false);
 });
 
-test('rejeita configuração com campos fora dos limites, etapa inválida ou identidade repetida', () => {
+test('rejects configurations with out-of-bounds fields, invalid stages, or duplicate IDs', () => {
   const base = preset();
   for (const change of [
     { duration: 121 }, { policy: 'toString' }, { profile: null }, { id: '__proto__' },
@@ -124,20 +124,20 @@ test('rejeita configuração com campos fora dos limites, etapa inválida ou ide
     assert.equal(isScenario({ ...base, ...change }), false);
     assert.throws(() => simulate({ ...base, ...change }), TypeError);
   }
-  assert.equal(cleanScenario({ ...base, name: 'Rótulo inválido' }).name, base.name);
+  assert.equal(cleanScenario({ ...base, name: 'Invalid label' }).name, base.name);
 });
 
-test('CSV inclui uma linha por passagem e preserva textos sem interpretar fórmulas', () => {
+test('CSV exports one row per stage visit and neutralizes spreadsheet formulas', () => {
   const config = preset();
-  config.stages[0].name = '=1+"teste"; café';
+  config.stages[0].name = '=1+"test", coffee';
   const run = simulate(config);
   const csv = ordersCsv(config, run);
-  assert.ok(csv.startsWith('\uFEFF"pedido";'));
-  assert.ok(csv.includes(`"'=1+""teste""; café"`));
+  assert.ok(csv.startsWith('\uFEFF"order",'));
+  assert.ok(csv.includes(`"'=1+""test"", coffee"`));
   assert.equal(csv.trimEnd().split('\r\n').length, 1 + run.orders.length * config.stages.length);
 });
 
-test('armazenamento preserva cenários válidos e recupera dados corrompidos ou inacessíveis', () => {
+test('storage preserves valid scenarios and recovers from corrupted or blocked storage', () => {
   const memory = new Map();
   const storage = { getItem: (key) => memory.get(key), setItem: (key, value) => memory.set(key, value) };
   const state = { activeId: 'truck', configs: { truck: preset('truck'), cafe: { ...preset(), seed: -1 } }, reference: preset() };
@@ -147,7 +147,7 @@ test('armazenamento preserva cenários válidos e recupera dados corrompidos ou 
   assert.deepEqual(parsed.configs.truck, state.configs.truck);
   assert.deepEqual(parsed.reference, state.reference);
   assert.equal(parsed.configs.cafe, undefined);
-  const blocked = { getItem() { throw new Error('Bloqueado'); }, setItem() { throw new Error('Bloqueado'); } };
+  const blocked = { getItem() { throw new Error('Blocked'); }, setItem() { throw new Error('Blocked'); } };
   assert.equal(saveState(blocked, state), false);
-  assert.deepEqual(loadState(blocked), loadState({ getItem: () => 'json inválido' }));
+  assert.deepEqual(loadState(blocked), loadState({ getItem: () => 'invalid json' }));
 });

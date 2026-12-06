@@ -3,8 +3,8 @@ const stage = (id, icon, name, workers, service) => ({ id, icon, name, workers, 
 export const PRESETS = [
   {
     id: 'cafe',
-    name: 'Café da Estação',
-    description: 'Acompanhe o almoço de uma cafeteria e descubra onde os pedidos acumulam.',
+    name: 'Station Coffee Shop',
+    description: 'Follow a coffee shop lunch rush and pinpoint where orders back up.',
     duration: 60,
     demand: 52,
     profile: 'rush',
@@ -12,15 +12,15 @@ export const PRESETS = [
     target: 10,
     policy: 'fifo',
     stages: [
-      stage('register', 'register', 'Caixa', 1, 32),
-      stage('kitchen', 'kitchen', 'Preparo', 2, 162),
-      stage('pickup', 'pickup', 'Retirada', 1, 24),
+      stage('register', 'register', 'Register', 1, 32),
+      stage('kitchen', 'kitchen', 'Prep', 2, 162),
+      stage('pickup', 'pickup', 'Pickup', 1, 24),
     ],
   },
   {
     id: 'truck',
-    name: 'Food Truck da Praça',
-    description: 'Teste como organizar a fila quando os pedidos chegam em ondas.',
+    name: 'Plaza Food Truck',
+    description: 'Test queue policies when customer orders arrive in waves.',
     duration: 45,
     demand: 46,
     profile: 'waves',
@@ -28,16 +28,16 @@ export const PRESETS = [
     target: 12,
     policy: 'shortest',
     stages: [
-      stage('register', 'register', 'Pedidos', 1, 44),
-      stage('kitchen', 'kitchen', 'Chapa', 2, 135),
-      stage('packing', 'package', 'Embalagem', 1, 45),
-      stage('pickup', 'pickup', 'Entrega', 1, 19),
+      stage('register', 'register', 'Ordering', 1, 44),
+      stage('kitchen', 'kitchen', 'Grill', 2, 135),
+      stage('packing', 'package', 'Packing', 1, 45),
+      stage('pickup', 'pickup', 'Hand-off', 1, 19),
     ],
   },
   {
     id: 'canteen',
-    name: 'Cantina do Campus',
-    description: 'Simule a saída das aulas e a disputa por espaço no balcão.',
+    name: 'Campus Canteen',
+    description: 'Simulate the between-class surge and counter congestion.',
     duration: 40,
     demand: 78,
     profile: 'rush',
@@ -45,22 +45,22 @@ export const PRESETS = [
     target: 8,
     policy: 'fifo',
     stages: [
-      stage('register', 'register', 'Caixa', 2, 45),
-      stage('kitchen', 'kitchen', 'Balcão', 3, 86),
-      stage('pickup', 'pickup', 'Retirada', 1, 54),
+      stage('register', 'register', 'Register', 2, 45),
+      stage('kitchen', 'kitchen', 'Counter', 3, 86),
+      stage('pickup', 'pickup', 'Pickup', 1, 54),
     ],
   },
 ];
 
 export const PROFILES = {
-  rush: 'Pico concentrado',
-  steady: 'Ritmo constante',
-  waves: 'Duas ondas',
+  rush: 'Concentrated rush',
+  steady: 'Steady flow',
+  waves: 'Two waves',
 };
 
 export const POLICIES = {
-  fifo: 'Por ordem de chegada',
-  shortest: 'Pedidos menores primeiro',
+  fifo: 'First-in, first-out (FIFO)',
+  shortest: 'Shortest orders first',
 };
 
 export const LIMITS = {

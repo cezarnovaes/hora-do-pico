@@ -15,13 +15,13 @@ try {
   await seek(desktop, 38 * 60);
   await desktop.screenshot({ path: `${directory}/simulacao.png`, fullPage: true });
 
-  await desktop.getByRole('link', { name: 'Comparar', exact: true }).click();
-  await desktop.getByRole('button', { name: 'Fixar cenário atual' }).click();
-  await desktop.getByRole('link', { name: 'Simulação', exact: true }).click();
-  await desktop.getByLabel('Pessoas na etapa 2').fill('3');
-  await desktop.getByRole('button', { name: 'Aplicar mudanças' }).click();
-  await desktop.getByRole('link', { name: 'Comparar', exact: true }).click();
-  await desktop.getByText('Comparação pareada', { exact: false }).waitFor();
+  await desktop.getByRole('link', { name: 'Compare', exact: true }).click();
+  await desktop.getByRole('button', { name: 'Pin current scenario' }).click();
+  await desktop.getByRole('link', { name: 'Simulation', exact: true }).click();
+  await desktop.getByLabel('Workers in stage 2').fill('3');
+  await desktop.getByRole('button', { name: 'Apply changes' }).click();
+  await desktop.getByRole('link', { name: 'Compare', exact: true }).click();
+  await desktop.getByText('Paired comparison', { exact: false }).waitFor();
   await desktop.locator('#compare-timeline').evaluate((input, value) => {
     input.value = value;
     input.dispatchEvent(new Event('input', { bubbles: true }));

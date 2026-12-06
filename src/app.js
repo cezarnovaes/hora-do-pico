@@ -17,7 +17,7 @@ const storage = {
   setItem: (key, value) => window.localStorage.setItem(key, value),
 };
 const saved = loadState(storage);
-const readRoute = () => location.hash === '#comparar' ? 'comparison' : 'simulation';
+const readRoute = () => (location.hash === '#compare' || location.hash === '#comparar') ? 'comparison' : 'simulation';
 let route = readRoute();
 let config = saved.configs[saved.activeId] ?? preset(saved.activeId);
 let draft = structuredClone(config);
@@ -43,7 +43,7 @@ function announce(message) {
 
 function persist(message) {
   const success = saveState(storage, { ...saved, activeId: config.id, reference });
-  announce(success ? message : `${message} O navegador bloqueou o armazenamento local.`);
+  announce(success ? message : `${message} Browser blocked local storage.`);
 }
 
 function isDirty() {
@@ -53,7 +53,7 @@ function isDirty() {
 function updateDraftStatus() {
   const dirty = isDirty();
   const status = main.querySelector('#draft-status');
-  const message = dirty ? 'Mudanças por aplicar' : 'Operação atualizada';
+  const message = dirty ? 'Unapplied changes' : 'Operation up to date';
   if (status.textContent !== message) status.textContent = message;
   status.classList.toggle('dirty', dirty);
   main.querySelector('#apply').disabled = !dirty;
@@ -87,8 +87,8 @@ function drawComparison() {
   const current = frameAt(run.frames, compareTime).queue;
   const before = frameAt(referenceRun.frames, compareTime).queue;
   slider.value = compareTime;
-  slider.setAttribute('aria-valuetext', `${displayDuration(compareTime)}, referência ${before}, atual ${current} na fila`);
-  main.querySelector('#compare-readout').textContent = `${displayClock(compareTime)} · Referência: ${before} · Atual: ${current}`;
+  slider.setAttribute('aria-valuetext', `${displayDuration(compareTime)}, baseline ${before}, current ${current} in queue`);
+  main.querySelector('#compare-readout').textContent = `${displayClock(compareTime)} · Baseline: ${before} · Current: ${current}`;
   chart.draw(compareTime);
 }
 
@@ -97,9 +97,9 @@ function drawPlayback() {
   const second = Math.floor(time);
   const frame = frameAt(run.frames, second);
   const timeLabel = displayClock(second);
-  const state = rolling ? 'Em andamento' : time >= run.end ? 'Turno concluído' : time === 0 ? 'Pronta para iniciar' : 'Pausada';
+  const state = rolling ? 'Running' : time >= run.end ? 'Shift complete' : time === 0 ? 'Ready to start' : 'Paused';
   const playback = main.querySelector('#playback-state');
-  playback.textContent = !rolling || second < run.close ? state : 'Finalizando pedidos';
+  playback.textContent = !rolling || second < run.close ? state : 'Finishing orders';
   playback.classList.toggle('running', rolling);
   main.querySelector('#time').textContent = timeLabel;
   main.querySelector('#arrivals').textContent = frame.arrivals;
@@ -111,7 +111,7 @@ function drawPlayback() {
   slider.setAttribute('aria-valuetext', displayDuration(second));
 
   const playButton = main.querySelector('[data-action="play"]');
-  const label = rolling ? 'Pausar' : time >= run.end ? 'Reproduzir' : time === 0 ? 'Iniciar' : 'Continuar';
+  const label = rolling ? 'Pause' : time >= run.end ? 'Replay' : time === 0 ? 'Start' : 'Resume';
   if (playButton.textContent.trim() !== label) {
     playButton.innerHTML = `${icon(rolling ? 'Pause' : 'Play', 17)} ${label}`;
   }
@@ -122,7 +122,7 @@ function drawPlayback() {
     const workers = config.stages[index].workers;
     row.classList.toggle('has-queue', stage.waiting > 0);
     row.querySelector('[data-waiting]').textContent = stage.waiting;
-    const tickets = stage.orders.slice(0, 5).map((order) => `<i class="ticket size-${order.size}" title="Pedido ${order.id}"></i>`);
+    const tickets = stage.orders.slice(0, 5).map((order) => `<i class="ticket size-${order.size}" title="Order ${order.id}"></i>`);
     if (stage.waiting > 5) tickets.push(`<span class="extra-tickets">+${stage.waiting - 5}</span>`);
     const ticketsNode = row.querySelector('[data-tickets]');
     const ticketKey = stage.orders.map((order) => order.id).join(',') + '/' + stage.waiting;
@@ -134,11 +134,11 @@ function drawPlayback() {
     const activeKey = `${stage.active.length}/${workers}`;
     if (active.dataset.frame !== activeKey) {
       active.innerHTML = `<span class="worker-slots" aria-hidden="true">${Array.from({ length: workers }, (_, slot) => `<i${slot < stage.active.length ? ' class="busy"' : ''}></i>`).join('')}</span>
-        <span>${stage.active.length}/${workers} em uso</span>`;
+        <span>${stage.active.length}/${workers} active</span>`;
       active.dataset.frame = activeKey;
     }
   }
-  main.querySelector('#chart-readout').textContent = `Aos ${timeLabel} · ${frame.queue} ${frame.queue === 1 ? 'pedido na fila' : 'pedidos na fila'}${run.close < run.end ? ` · Entradas até ${displayClock(run.close)}` : ''}`;
+  main.querySelector('#chart-readout').textContent = `At ${timeLabel} · ${frame.queue} ${frame.queue === 1 ? 'order in queue' : 'orders in queue'}${run.close < run.end ? ` · Arrivals until ${displayClock(run.close)}` : ''}`;
   chart?.draw(second);
 }
 
@@ -169,7 +169,7 @@ function play() {
     if (time >= run.end) {
       stop();
       drawPlayback();
-      announce(`Turno concluído. ${run.stats.count} pedidos entregues.`);
+      announce(`Shift complete. ${run.stats.count} orders delivered.`);
       return;
     }
     const second = Math.floor(time);
@@ -210,7 +210,7 @@ function reorder(from, to, action) {
   const [moved] = draft.stages.splice(from, 1);
   draft.stages.splice(to, 0, moved);
   renderStages(to, action);
-  announce(`${moved.name.trim() || 'Etapa'} movida para a posição ${to + 1}.`);
+  announce(`${moved.name.trim() || 'Stage'} moved to position ${to + 1}.`);
 }
 
 function pin() {
@@ -219,7 +219,7 @@ function pin() {
   reference = structuredClone(config);
   referenceRun = run;
   compareTime = 0;
-  persist('Cenário fixado como referência.');
+  persist('Scenario pinned as baseline.');
   render();
   main.focus();
 }
@@ -239,9 +239,9 @@ const actions = {
   add: () => {
     if (draft.stages.length >= LIMITS.stages[1]) return;
     let number = draft.stages.length + 1;
-    while (draft.stages.some((stage) => stage.name === `Etapa ${number}`)) number++;
+    while (draft.stages.some((stage) => stage.name === `Stage ${number}`)) number++;
     const id = `custom-${crypto.getRandomValues(new Uint32Array(2)).join('-')}`;
-    draft.stages.push({ id, icon: 'package', name: `Etapa ${number}`, workers: 1, service: 40 });
+    draft.stages.push({ id, icon: 'package', name: `Stage ${number}`, workers: 1, service: 40 });
     renderStages(draft.stages.length - 1);
   },
   up: (index) => reorder(index, index - 1, 'up'),
@@ -256,13 +256,13 @@ const actions = {
   unpin: () => {
     reference = null;
     referenceRun = null;
-    persist('Referência removida.');
+    persist('Baseline cleared.');
     render();
     main.querySelector('[data-action="pin"]').focus();
   },
   'restore-inputs': () => {
     const fields = Object.fromEntries(demandFields.map((key) => [key, reference[key]]));
-    useConfig({ ...config, ...fields }, 'Demanda e meta da referência restauradas.', { ...draft, ...fields });
+    useConfig({ ...config, ...fields }, 'Baseline demand and target restored.', { ...draft, ...fields });
     main.focus();
   },
 };
@@ -297,7 +297,7 @@ function updateField(event) {
   const row = input.closest('[data-edit-stage]');
   const record = row ? draft.stages[Number(row.dataset.editStage)] : draft;
   record[field] = input.type === 'number' ? input.valueAsNumber : input.value;
-  if (field === 'name') input.setCustomValidity(input.value.trim() ? '' : 'Digite o nome da etapa.');
+  if (field === 'name') input.setCustomValidity(input.value.trim() ? '' : 'Enter a stage name.');
   updateDraftStatus();
 }
 
@@ -305,7 +305,7 @@ root.addEventListener('input', updateField);
 root.addEventListener('change', (event) => {
   const { id, value, dataset } = event.target;
   if (id === 'preset') {
-    useConfig(saved.configs[value] ?? preset(value), 'Cenário carregado.');
+    useConfig(saved.configs[value] ?? preset(value), 'Scenario loaded.');
     main.querySelector('#preset').focus();
   } else if (id === 'speed') speed = Number(value);
   else if (dataset.field) updateField(event);
@@ -324,13 +324,13 @@ root.addEventListener('submit', (event) => {
   if (!isScenario(draft)) {
     const invalidName = Array.from(main.querySelectorAll('[data-field="name"]')).find((input) => !input.value.trim());
     if (invalidName) {
-      invalidName.setCustomValidity('Digite o nome da etapa.');
+      invalidName.setCustomValidity('Enter a stage name.');
       invalidName.reportValidity();
     }
-    announce('Confira os valores da operação antes de aplicar.');
+    announce('Check the operation settings before applying.');
     return;
   }
-  useConfig(cleanScenario(draft), 'Mudanças aplicadas. A linha do tempo foi reiniciada.');
+  useConfig(cleanScenario(draft), 'Changes applied. Timeline reset.');
   main.querySelector('[data-action="play"]').focus({ preventScroll: true });
 });
 

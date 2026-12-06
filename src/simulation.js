@@ -93,7 +93,7 @@ function stageFrame(stage) {
 }
 
 export function simulate(config) {
-  if (!isScenario(config)) throw new TypeError('Cenário inválido.');
+  if (!isScenario(config)) throw new TypeError('Invalid scenario.');
   const orders = arrivalsFor(config).map((arrival) => ({ ...arrival, visits: [], completed: null }));
   const stages = config.stages.map((config) => ({ config, active: [], waiting: [], visits: [] }));
   const close = config.duration * 60;

@@ -1,6 +1,6 @@
 import { cleanScenario, isScenario, PRESETS } from './scenarios.js';
 
-const key = 'hora-do-pico:v1';
+const key = 'rushhour-sim:v1';
 
 function emptyState() {
   return { activeId: 'cafe', configs: {}, reference: null };

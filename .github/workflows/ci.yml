@@ -1,4 +1,4 @@
-name: Validação
+name: CI
 on:
   push:
   pull_request:

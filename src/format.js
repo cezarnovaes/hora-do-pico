@@ -27,10 +27,10 @@ export function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (character) => entities[character]);
 }
 
-const integer = new Intl.NumberFormat('pt-BR');
-const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
-const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 0 });
-const precisePercent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
+const integer = new Intl.NumberFormat('en-US');
+const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 0 });
+const precisePercent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 });
 
 export const displayInteger = (value) => value === null ? '—' : integer.format(value);
 export const displayPercent = (value) => value === null ? '—' : percent.format(value);
@@ -42,7 +42,7 @@ export function displayDuration(seconds) {
   const rounded = Math.round(seconds);
   const minutes = Math.floor(rounded / 60);
   const remaining = rounded % 60;
-  return minutes ? `${minutes}min ${remaining.toString().padStart(2, '0')}s` : `${remaining}s`;
+  return minutes ? `${minutes}m ${remaining.toString().padStart(2, '0')}s` : `${remaining}s`;
 }
 
 export function displayClock(seconds) {

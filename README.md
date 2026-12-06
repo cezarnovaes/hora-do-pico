@@ -1,23 +1,70 @@
-# Hora do Pico
+# RushHour Sim
 
-[![Validação](https://github.com/cezarnovaes/hora-do-pico/actions/workflows/ci.yml/badge.svg)](https://github.com/cezarnovaes/hora-do-pico/actions/workflows/ci.yml)
+[![CI](https://github.com/cezarnovaes/hora-do-pico/actions/workflows/ci.yml/badge.svg)](https://github.com/cezarnovaes/hora-do-pico/actions/workflows/ci.yml)
 
-Simulador interativo de filas para testar mudanças em uma operação. Se os pedidos acumulam no horário do almoço, vale colocar mais uma pessoa no caixa ou no preparo? Monte um turno e compare o efeito de cada mudança usando a mesma sequência de pedidos.
+**Discrete-Event Queue Simulator** — an interactive, zero-framework web application for modeling multi-stage service operations, pinpointing rush-hour bottlenecks, and A/B-testing staffing or queue-policy changes against the exact same order stream.
 
-![Painel da cafeteria no minuto 38 de um turno simulado](docs/imagens/simulacao.png)
+When orders back up during the lunch rush, does adding one more person at the register or at the prep station actually move the needle? Configure a shift, pin a baseline, and measure the exact impact on wait times, P90 turnaround, peak queue length, and on-time delivery rate.
 
-[Comparação de cenários](docs/imagens/comparacao.png) · [Interface no celular](docs/imagens/celular.png) · [Roteiro de apresentação](docs/apresentacao.md)
+**Live Demo:** [horadopico.seusiteup.com.br](https://horadopico.seusiteup.com.br) *(also accessible via [rushhour.seusiteup.com.br](https://rushhour.seusiteup.com.br))*
 
-## Funcionalidades
+![Station Coffee Shop dashboard at minute 38 of a simulated shift](docs/imagens/simulacao.png)
 
-- **Acompanhe a operação.** Reproduza o turno, pause ou mova a linha do tempo para ver quantos pedidos aguardam e quantas pessoas estão ocupadas em cada etapa.
-- **Monte seu cenário.** Comece pela cafeteria, pelo food truck ou pela cantina. Ajuste chegadas, capacidade, tempo de atendimento e ordem das etapas.
-- **Compare alternativas.** Fixe uma referência e veja as diferenças de tempo, fila e meta de entrega. O gráfico sobrepõe a evolução das duas filas minuto a minuto.
-- **Exporte os resultados.** O CSV traz uma linha por passagem de um pedido por uma etapa, com os horários e a espera em segundos.
+[Scenario comparison](docs/imagens/comparacao.png) · [Mobile interface](docs/imagens/celular.png)
 
-## Rodar na sua máquina
+## Features
 
-Com Node.js 24 e npm instalados, execute os comandos abaixo.
+- **Live operation playback.** Play, pause, adjust speed (1×–8×), or scrub the shift timeline second-by-second to watch queues form and workers stay busy across each stage.
+- **Customizable multi-stage workflows.** Start from built-in presets (*Station Coffee Shop*, *Plaza Food Truck*, *Campus Canteen*) or customize demand, arrival profiles, random seed, delivery target, queue discipline, staffing, service times, and stage ordering (drag-and-drop or keyboard).
+- **Paired baseline comparison.** Pin any shift as a baseline, tweak staffing or workflow stages, and inspect exact deltas across average turnaround, P90, peak queue, target compliance, and overtime — complete with an overlaid queue-length timeline chart.
+- **CSV telemetry export.** Download a spreadsheet-safe CSV with one row per order-stage visit (arrival, enter, start, end, wait duration in seconds, and target status).
+- **Accessible & responsive.** Built with semantic HTML, keyboard navigation, ARIA live announcements, zero horizontal overflow down to 320px viewports, and automated WCAG AA checks via axe-core.
+
+## Try a Change in Two Minutes
+
+1. Open **Station Coffee Shop**. Start playback or scrub the timeline to **38:00** to see a 9-order queue backing up at **Prep**.
+2. Switch to **Compare** and click **Pin current scenario**.
+3. Return to **Simulation**, increase **Prep** from 2 to 3 workers, and click **Apply changes**.
+4. Open **Compare** to inspect the paired delta table and overlaid queue chart. Both runs process the exact same 37 orders.
+
+| Metric | 2 workers at Prep | 3 workers at Prep |
+| --- | ---: | ---: |
+| Average turnaround (arrival to completion) | 7m 46s | 4m 54s |
+| P90 turnaround | 14m 31s | 8m 06s |
+| Peak simultaneous queue | 9 | 6 |
+| Orders delivered within 10 min | 25/37 (67.6%) | 37/37 (100%) |
+
+## How the Deterministic Simulation Works
+
+- **Arrivals.** For every second before shift closing, the engine samples potential arrivals using a seeded PRNG (`mulberry32`) weighted by the chosen arrival profile (*Concentrated rush*, *Steady flow*, or *Two waves*). Orders per hour sets the expected rate while the seed ensures bit-for-bit reproducibility.
+- **Service & queue discipline.** Every order traverses all configured stages in sequence. Each worker handles one order at a time. Service duration scales with order size (1–3) plus a deterministic per-order/per-stage variation hash. Queues dispatch by **FIFO** or **Shortest orders first** (ties break by stage entry order; active service is never preempted).
+- **Discrete-event engine.** Rather than stepping through empty ticks, the engine jumps directly to the next arrival or service completion. For simultaneous events at the same timestamp, completions resolve and route downstream before new arrivals enqueue and idle workers start the next tasks. The shift runs until every accepted order finishes.
+- **Paired comparison.** Deltas are calculated only when the arrival window, delivery target, and exact arrival sequence (timestamps and sizes) match. Changing worker counts preserves each order's exact service time at existing stages.
+- **Metrics.** Average turnaround spans all orders in the shift. **P90** uses the value at index `ceil(0.90 × n)` of sorted turnaround times. **Peak queue** tracks the maximum simultaneous orders waiting across all stages. **Utilization** divides total busy worker-seconds by total available worker-seconds over the full shift.
+
+*Note: The simulator models synthetic arrivals, linear stage routes, and fixed shift staffing. To extrapolate to a real-world venue, calibrate arrival rates and service-time distributions against empirical measurements.*
+
+## Architecture
+
+RushHour Sim runs 100% client-side with zero runtime UI frameworks—just modular ES JavaScript, HTML5 Canvas, CSS, and Vite for static bundling. Configuration state and pinned baselines persist locally in `localStorage`.
+
+```mermaid
+flowchart LR
+  A["Shift config & seed"] --> B["Discrete-event engine"]
+  B --> C["Timeline playback & stage queues"]
+  B --> D["KPIs & paired comparison"]
+  B --> E["CSV export"]
+```
+
+- [`src/simulation.js`](src/simulation.js) — Pure, DOM-free discrete-event simulation engine (runs identically in browsers and Node.js).
+- [`src/scenarios.js`](src/scenarios.js) — Built-in demo presets, bounds definitions, and schema validation.
+- [`src/app.js`](src/app.js), [`src/views.js`](src/views.js), and [`src/chart.js`](src/chart.js) — State orchestration, view rendering, keyboard/drag-and-drop editor, and HTML5 Canvas queue charts.
+- [`src/export.js`](src/export.js) — Formula-safe RFC 4180 CSV serializer and download helper.
+- [`src/storage.js`](src/storage.js) — Fault-tolerant `localStorage` persistence.
+
+## Local Development
+
+Requires **Node.js 24+** and `npm`.
 
 ```sh
 git clone https://github.com/cezarnovaes/hora-do-pico.git
@@ -26,58 +73,17 @@ npm ci
 npm run dev
 ```
 
-Abra [http://127.0.0.1:5173](http://127.0.0.1:5173). No PowerShell, use `npm.cmd` se a execução de `npm.ps1` estiver bloqueada.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173).
 
-## Teste uma mudança em dois minutos
-
-1. Abra **Café da Estação**. Inicie a reprodução ou arraste a linha do tempo até **38:00** para encontrar a fila de nove pedidos no preparo.
-2. Em **Comparar**, clique em **Fixar cenário atual**.
-3. Volte para **Simulação**, aumente o preparo de duas para três pessoas e clique em **Aplicar mudanças**.
-4. Abra **Comparar** e consulte a tabela e o gráfico. Os dois turnos recebem os mesmos 37 pedidos.
-
-| Indicador | Duas pessoas no preparo | Três pessoas no preparo |
-| --- | ---: | ---: |
-| Tempo médio da chegada à entrega | 7min 46s | 4min 54s |
-| Tempo P90 | 14min 31s | 8min 06s |
-| Maior fila simultânea | 9 | 6 |
-| Pedidos entregues em até 10 min | 25/37 (67,6%) | 37/37 (100%) |
-
-## Como a simulação funciona
-
-- **Chegadas.** O motor sorteia uma possível chegada a cada segundo antes do fechamento. O perfil distribui a intensidade ao longo do turno. Pedidos por hora define a taxa esperada e o total de pedidos realizado varia com a semente.
-- **Atendimento.** Todos os pedidos passam pelas etapas na ordem configurada. Cada pessoa atende um pedido por vez. O tamanho do pedido e uma variação determinística alteram o tempo base de cada atendimento. A fila é servida por chegada ou por tamanho do pedido. Em caso de empate, vale a ordem de entrada na etapa. Um atendimento em andamento termina normalmente.
-- **Eventos.** O motor avança para a próxima chegada ou conclusão. Para eventos simultâneos, finaliza os atendimentos, encaminha os pedidos e só então inicia novos atendimentos. O turno continua até concluir os pedidos já recebidos. A reprodução percorre os eventos calculados.
-- **Comparação.** A janela de chegadas, a meta e a sequência de horários e tamanhos precisam coincidir para calcular as diferenças. A duração de serviço de um pedido numa etapa existente permanece reproduzível ao mudar apenas a capacidade.
-- **Métricas.** O tempo médio usa todos os pedidos do turno. O P90 usa o valor na posição `ceil(0,90 × n)` dos tempos ordenados. A fila máxima soma pedidos esperando nas etapas no mesmo instante. A ocupação divide os segundos ocupados pelos segundos de capacidade total da etapa até o fim do turno.
-
-O modelo usa dados sintéticos, rotas lineares e capacidade fixa durante cada turno. Os resultados descrevem a simulação. Para extrapolar para uma operação real, é preciso medir chegadas e atendimento e calibrar o modelo.
-
-## Arquitetura
-
-A aplicação roda no navegador. O motor em JavaScript calcula o turno completo, a interface reproduz a linha do tempo e o Vite gera o build estático. As configurações aplicadas e a referência ficam salvas no navegador.
-
-```mermaid
-flowchart LR
-  A["Configuração do turno e semente"] --> B["Motor de eventos discretos"]
-  B --> C["Linha do tempo e filas"]
-  B --> D["Indicadores e comparação"]
-  B --> E["Exportação CSV"]
-```
-
-- [`src/simulation.js`](src/simulation.js) contém o motor de eventos discretos. Ele roda também no Node e é independente da interface.
-- [`src/scenarios.js`](src/scenarios.js) contém os dados de demonstração e valida os limites de entrada.
-- [`src/app.js`](src/app.js), [`src/views.js`](src/views.js) e [`src/chart.js`](src/chart.js) ligam o editor, o player, as métricas e a comparação ao navegador.
-- [`src/storage.js`](src/storage.js) salva as configurações localmente, sem conta ou API externa.
-
-## Testes e build
+## Tests & Build
 
 ```sh
-npm test
-npm run build
-npx playwright install chromium firefox
-npm run test:e2e
+npm test                                    # Unit tests (Node built-in test runner)
+npm run build                               # Production bundle to dist/
+npx playwright install chromium firefox     # Install E2E browsers (add --with-deps on Linux)
+npm run test:e2e                            # End-to-end & axe WCAG AA suite
 ```
 
-O [GitHub Actions](.github/workflows/ci.yml) executa os testes do motor e as jornadas em Chromium e Firefox contra o build de produção. As verificações automatizadas de acessibilidade cobrem simulação, guia e comparação. Em Linux, acrescente `--with-deps` ao comando de instalação dos navegadores para incluir as dependências do sistema.
+[GitHub Actions](.github/workflows/ci.yml) runs the unit tests, production build, and Playwright + axe-core E2E suite across Chromium and Firefox on every push and pull request.
 
-Depois do build, use `npm run preview` para conferir a versão de produção localmente ou `npm run screenshots` para reproduzir as capturas.
+After building, run `npm run preview` to inspect the production bundle locally or `npm run screenshots` to regenerate the documentation screenshots.
